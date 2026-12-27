@@ -1,19 +1,34 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, Outlet, ScrollRestoration } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { router } from '@/app/router'
-import { detectLocale, I18nProvider } from '@/i18n'
-import '@/styles/signpost/tokens.css'
-import '@/styles/signpost/components.css'
-import '@/styles/index.css'
+import { NotFoundPage, RouteErrorPage } from './error-pages'
+import { HomePage } from './home-page'
+import './tokens.css'
+import './styles.css'
 
-const locale = detectLocale()
-document.documentElement.lang = locale
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: (
+      <>
+        <a className="skip-link label" href="#main">
+          Skip to content
+        </a>
+        <Outlet />
+        <ScrollRestoration />
+      </>
+    ),
+    ErrorBoundary: RouteErrorPage,
+    children: [
+      { index: true, Component: HomePage },
+      { path: '*', Component: NotFoundPage },
+    ],
+  },
+])
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <I18nProvider locale={locale}>
-      <RouterProvider router={router} />
-    </I18nProvider>
+    <RouterProvider router={router} />
   </StrictMode>,
 )
