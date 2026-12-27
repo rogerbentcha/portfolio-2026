@@ -3,7 +3,7 @@ import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 export function NotFoundPage() {
   return (
     <main id="main" className="plain-page">
-      <title>Page not found · Roger BENTCHA</title>
+      <title>Page not found</title>
       <p className="label app-copy">Error 404</p>
       <h1 className="display-xl plain-page__title">Off the map.</h1>
       <p className="body app-copy">
@@ -28,7 +28,7 @@ export function RouteErrorPage() {
 
   return (
     <main id="main" className="plain-page">
-      <title>Error · Roger BENTCHA</title>
+      <title>Error</title>
       <p className="label app-copy">Something broke</p>
       <h1 className="display-xl plain-page__title">{message}</h1>
       <p className="body">
