@@ -12,16 +12,14 @@ export function RouteErrorPage() {
       : routeError.unknown
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[680px] flex-col justify-center gap-7 bg-background px-[clamp(20px,5vw,32px)]">
+    <main id="main" className="plain-page">
       <title>{routeError.pageTitle}</title>
-      <p className="m-0 font-pixel text-[14px] tracking-[0.16em] text-ink-soft uppercase">
-        {routeError.eyebrow}
-      </p>
-      <h1 className="m-0 font-pixel text-[clamp(40px,9vw,72px)] leading-[0.94] font-semibold">
-        {message}
-      </h1>
-      <p className="m-0 text-[20px] leading-[1.5]">
-        <Link to="/">{routeError.back}</Link>
+      <p className="label app-copy">{routeError.eyebrow}</p>
+      <h1 className="display-xl plain-page__title">{message}</h1>
+      <p className="body">
+        <Link className="sp-mention" to="/">
+          {routeError.back}
+        </Link>
       </p>
     </main>
   )

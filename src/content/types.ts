@@ -1,6 +1,5 @@
 export interface TimelineEntry {
   title: string
-  /** Dates aligned to the opposite edge of the title row. */
   period: string
   subtitle: string
 }
@@ -17,10 +16,16 @@ export interface Project {
   description: string
   stack: readonly string[]
   href: string
-  color: string
   openSource: boolean
   video?: string
-  videoHasAudio?: boolean
+}
+
+/** Copy with names lifted into `ink`: a string is plain text, an object is a mention. */
+export type RichText = readonly (string | { name: string; href?: string })[]
+
+export interface StackRow {
+  term: string
+  items: readonly string[]
 }
 
 interface Profile {
@@ -29,18 +34,19 @@ interface Profile {
   role: string
   intro: string
   location: string
-  offScreen: string
+  /** Two-tone headline: `dim` segments of the second line take `ink-dim`. */
+  headline: { first: string; second: readonly { text: string; dim?: boolean }[] }
+  /** Three short paragraphs at most. */
+  about: readonly RichText[]
 }
 
 export interface Portfolio {
   profile: Profile
+  stack: readonly StackRow[]
   experience: readonly TimelineEntry[]
   projects: readonly Project[]
   education: readonly TimelineEntry[]
   contact: {
-    pitch: string
     links: readonly ContactLink[]
   }
-  /** Downloadable PDF CV, served from `public/cv`. */
-  resume: string
 }

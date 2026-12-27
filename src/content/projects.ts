@@ -5,7 +5,6 @@ type ProjectDefinition = Omit<Project, 'description'> & {
   description: Record<Locale, string>
 }
 
-/** Project content; colors remain placeholders. */
 const projects: readonly ProjectDefinition[] = [
   {
     id: 'ferry',
@@ -18,7 +17,6 @@ const projects: readonly ProjectDefinition[] = [
     href: 'https://ferryd.dev',
     video: '/projects/ferry.mp4',
     openSource: true,
-    color: '#4564e8',
   },
   {
     id: 'traduko',
@@ -31,7 +29,6 @@ const projects: readonly ProjectDefinition[] = [
     href: 'https://traduko.ferryd.dev',
     video: '/projects/traduko.mp4',
     openSource: true,
-    color: '#bf4a77',
   },
   {
     id: 'shaderlib',
@@ -43,9 +40,7 @@ const projects: readonly ProjectDefinition[] = [
     stack: ['React', 'TypeScript', 'WebGPU'],
     href: 'https://shaderui.ferryd.dev/',
     video: '/projects/shaderlib.mp4',
-    videoHasAudio: false,
     openSource: true,
-    color: '#008579',
   },
   {
     id: 'ferry-ui',
@@ -57,9 +52,7 @@ const projects: readonly ProjectDefinition[] = [
     stack: ['React', 'Tailwind CSS', 'TypeScript', 'Radix UI', 'Storybook'],
     href: 'https://ferry-ui.ferryd.dev/',
     video: '/projects/ferry-ui.mp4',
-    videoHasAudio: true,
     openSource: true,
-    color: '#b45b20',
   },
   {
     id: 'layout-guide',
@@ -71,9 +64,7 @@ const projects: readonly ProjectDefinition[] = [
     stack: ['React', 'Tailwind CSS'],
     href: 'https://github.com/Carter2307/layout-guides',
     video: '/projects/layout-guide.mp4',
-    videoHasAudio: true,
     openSource: true,
-    color: '#8456c7',
   },
 ]
 

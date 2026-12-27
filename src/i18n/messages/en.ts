@@ -1,31 +1,18 @@
 import type { Messages } from './types'
 
 export const en: Messages = {
-  theme: { light: 'Switch to the light theme', dark: 'Switch to the dark theme' },
-  resume: 'Download my CV',
   navigation: {
-    label: 'Portfolio navigation',
-    about: 'About',
+    label: 'Portfolio sections',
     skip: 'Skip to content',
   },
   sections: {
-    experience: 'Experience',
-    projects: 'Projects',
-    education: 'Education',
-    contact: 'Contact',
-  },
-  projects: {
-    openSource: 'Open source',
-    mute: 'Mute video',
-    unmute: 'Unmute video',
-    openPreview: 'Open in preview',
-    closePreview: 'Close preview',
-    preview: 'Video preview',
+    about: 'About',
+    stack: 'Stack',
   },
   notFound: {
     pageTitle: 'Page not found · Roger BENTCHA',
     eyebrow: 'Error 404',
-    title: 'Off the map',
+    title: 'Off the map.',
     body: "This page doesn't exist or has moved.",
     back: 'Back to the portfolio',
   },

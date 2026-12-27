@@ -1,4 +1,4 @@
-import { contactLinks, identity } from './shared'
+import { contactLinks, identity, links, stackItems } from './shared'
 import { getProjects } from './projects'
 import type { Portfolio } from './types'
 
@@ -9,8 +9,39 @@ export const en: Portfolio = {
     intro:
       'Nearly three years as a work-study developer on B2C and B2B platforms in production. I start from the front end and go all the way to the back end, the cloud and CI/CD.',
     location: 'Paris, France',
-    offScreen: 'Off screen: football, running, weight training, drawing',
+    headline: {
+      first: 'I’m Roger. I build products end to end.',
+      second: [
+        { text: 'I work on', dim: true },
+        { text: ' front-end' },
+        { text: ',', dim: true },
+        { text: ' back-end' },
+        { text: ' &', dim: true },
+        { text: ' cloud' },
+        { text: '.', dim: true },
+      ],
+    },
+    about: [
+      [
+        'Full-stack developer in Paris. For nearly three years I’ve shipped B2C and B2B platforms in production, at ',
+        { name: 'Hellio' },
+        ' and ',
+        { name: 'Preciyus Studio' },
+        '.',
+      ],
+      [
+        'On the side I build my own tools: ',
+        { name: 'Ferry', href: links.ferry },
+        ', a self-hosted deployment platform in Rust.',
+      ],
+    ],
   },
+  stack: [
+    { term: 'Front', items: stackItems.front },
+    { term: 'Back', items: stackItems.back },
+    { term: 'Cloud', items: stackItems.cloud },
+    { term: 'AI', items: stackItems.ai },
+  ],
   experience: [
     {
       title: 'Hellio',
@@ -37,8 +68,6 @@ export const en: Portfolio = {
     },
   ],
   contact: {
-    pitch: "Write to me, I'll get back to you quickly.",
     links: contactLinks,
   },
-  resume: '/cv/roger-bentcha-cv-2026-en.pdf',
 }

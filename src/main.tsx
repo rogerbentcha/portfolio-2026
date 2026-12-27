@@ -1,24 +1,19 @@
-import { ThemeProvider } from 'ferry-ui'
-import { LazyMotion } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'
 import { router } from '@/app/router'
 import { detectLocale, I18nProvider } from '@/i18n'
+import '@/styles/signpost/tokens.css'
+import '@/styles/signpost/components.css'
 import '@/styles/index.css'
 
 const locale = detectLocale()
 document.documentElement.lang = locale
-const loadAnimationFeatures = () => import('@/lib/motion-features').then((module) => module.default)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider defaultTheme="system" storageKey="portfolio-theme">
-      <I18nProvider locale={locale}>
-        <LazyMotion features={loadAnimationFeatures} strict>
-          <RouterProvider router={router} />
-        </LazyMotion>
-      </I18nProvider>
-    </ThemeProvider>
+    <I18nProvider locale={locale}>
+      <RouterProvider router={router} />
+    </I18nProvider>
   </StrictMode>,
 )
