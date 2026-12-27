@@ -1,0 +1,223 @@
+/* Every value comes from tokens.css. */
+
+/* ---------- Base ---------- */
+
+:root {
+  /* Vertical rhythm unit: fixed on narrow screens, `--room` (shrinks on short laptops) on wide. */
+  --rhythm: 1px;
+}
+@media (min-width: 1024px) and (orientation: landscape), (min-width: 1200px) {
+  :root {
+    --rhythm: var(--room);
+  }
+  .body {
+    font-size: var(--copy);
+  }
+}
+
+html,
+body {
+  background: var(--surface-raised);
+}
+body {
+  margin: 0;
+  color: var(--ink-body);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+::selection {
+  background: var(--ink);
+  color: var(--surface-page);
+}
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--space-16);
+  left: var(--space-16);
+  z-index: 1;
+  padding: var(--space-10) var(--space-16);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  transform: translateY(calc(-100% - var(--space-48)));
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* ---------- Copy ---------- */
+
+.sp-headline {
+  margin: 0;
+  color: var(--ink);
+}
+.sp-headline__dim {
+  color: var(--ink-dim);
+}
+.app-section-label {
+  margin: 0 0 var(--space-8);
+  color: var(--ink);
+}
+/* Secondary copy in gray-700 (6.4:1), not ink-muted (3.94:1), so running text passes WCAG AA. */
+.app-copy {
+  color: var(--gray-700);
+}
+.app-copy + .app-copy {
+  margin-top: calc(var(--rhythm) * 16);
+}
+
+.app-name,
+.sp-mention {
+  color: var(--ink);
+  text-decoration: underline 1px;
+  text-underline-offset: 2px;
+}
+/* A link alone on its line shows its underline on hover only; inside copy it is always underlined. */
+:not(.app-copy) > .sp-mention:not(:hover, :focus-visible) {
+  text-decoration-color: transparent;
+}
+.sp-mention {
+  transition: text-decoration-color var(--duration-fast) var(--ease-standard);
+}
+
+/* ---------- Stack ---------- */
+
+.sp-stack {
+  margin: 0;
+  padding-top: var(--space-10);
+}
+.sp-stack__row {
+  display: flex;
+  align-items: baseline;
+  padding: var(--space-6) 0;
+}
+.sp-stack__term {
+  flex-shrink: 0;
+  width: var(--stack-term-width);
+  color: var(--ink-muted);
+  line-height: 18px;
+}
+.sp-stack__def {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  min-width: 0;
+  margin: 0;
+}
+.app-tag {
+  padding: 2px var(--space-10);
+  border-radius: var(--radius-full);
+  background: var(--scene-fog);
+  color: var(--ink);
+}
+
+/* ---------- Social links ---------- */
+
+.app-social {
+  display: flex;
+  gap: var(--space-20);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-icon-btn {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 24px;
+  color: var(--ink-faint);
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+.sp-icon-btn:hover {
+  color: var(--ink);
+}
+.sp-icon-btn svg {
+  display: block;
+}
+@media (pointer: coarse) {
+  .sp-icon-btn::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--space-10) * -1);
+  }
+}
+
+/* ---------- Entrances ---------- */
+
+.sp-reveal {
+  display: block;
+  overflow-y: clip;
+  margin: -0.06em 0 -0.14em;
+  padding: 0.06em 0 0.14em;
+}
+.sp-reveal__inner {
+  display: block;
+  transition:
+    transform var(--duration-reveal) var(--ease-reveal-line),
+    opacity var(--duration-moderate) var(--ease-out-soft);
+}
+.sp-reveal[data-state='out'] .sp-reveal__inner {
+  opacity: 0;
+  transform: translateY(105%);
+}
+.app-reveal-block {
+  transition:
+    opacity var(--duration-reveal-long) var(--ease-reveal-block),
+    transform var(--duration-reveal-long) var(--ease-reveal-block);
+}
+.app-reveal-block[data-state='out'] {
+  opacity: 0;
+  transform: translateY(var(--space-16));
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-reveal__inner,
+  .app-reveal-block {
+    transition-property: opacity;
+    transition-duration: 0ms;
+  }
+  .sp-reveal[data-state='out'] .sp-reveal__inner,
+  .app-reveal-block[data-state='out'] {
+    transform: none;
+  }
+}
+
+/* ---------- Pages ---------- */
+
+.home-page,
+.plain-page {
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+.home-page {
+  display: grid;
+  max-width: 760px;
+}
+.home-page__main,
+.plain-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.home-page__main {
+  gap: calc(var(--rhythm) * 40);
+  padding: var(--space-48) 0;
+}
+.plain-page {
+  gap: var(--space-16);
+  max-width: 640px;
+}
+.plain-page__title {
+  margin: 0;
+  color: var(--ink);
+}
