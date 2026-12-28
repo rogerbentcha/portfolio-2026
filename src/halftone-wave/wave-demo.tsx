@@ -44,7 +44,7 @@ function WavePlane({ view, clockRef, rangeRef, phaseRef }: PlaneProps) {
     const uniforms: Record<string, { value: unknown }> = {
       uFrom: { value: tex[0] }, uTo: { value: tex[1] },
       uRes: { value: new Vector2() }, uCard: { value: GEOMETRY.card }, uOrigin: { value: GEOMETRY.origin },
-      uBtn: { value: GEOMETRY.button }, uT: { value: 0 }, uTime: { value: 0 }, uCell: { value: 7 * S },
+      uBtn: { value: GEOMETRY.button }, uT: { value: 0 }, uTime: { value: 0 }, uCell: { value: 5 * S },
       uS: { value: S }, uView: { value: view }, uOn: { value: [1, 1, 1, 1] }, uPull: { value: 1 },
     }
     for (const [u] of TRACKS) uniforms[u] = { value: 0 }

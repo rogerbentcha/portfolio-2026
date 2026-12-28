@@ -19,7 +19,7 @@ const FRAMES = [
 
 const PHASE_TEXT = [
   'The click. The button dithers away and a flat band of small dots grows from the bottom. Everything above falls toward the click, like into a black hole: it shrinks toward it, rows close to it are pulled in further and bend, and the content splits into rainbow copies.',
-  'The black hole lets go: the old content snaps back, a hair past where it was. The band bends into an arch and sweeps up in about a sixth of a second. Rows just ahead of it are squashed into it and jump sideways.',
+  'The black hole lets go: the old content snaps back, a hair past where it was, and the dots burst out of the click. The band bends into an arch and sweeps up in about a sixth of a second. Rows just ahead of it are squashed into it and jump sideways.',
   'An opening grows in the middle of the band. The new card is thrown out of the black hole: a little too big, its rows bulging around the click, it settles back to its size over the next second, still split into colours and drawn as dots.',
   'The band shrinks to a rainbow rim on the card edge, then fades. The new card sharpens.',
 ]
@@ -129,7 +129,7 @@ export function HalftoneWavePage() {
         <section className="note-section">
           <h2 className="headline">2. Dots, one per cell</h2>
           <p className="body app-copy">
-            The card is cut into 7 px cells. Each cell asks once, at its centre, how deep it sits in
+            The card is cut into 5 px cells. Each cell asks once, at its centre, how deep it sits in
             the band, and draws one rounded square sized by that. A random number per cell drops
             some of them, so the edge of the band looks ragged, not ruled.
           </p>
@@ -162,6 +162,8 @@ export function HalftoneWavePage() {
             out of the click, so it starts a little too big and its rows near the click bulge up
             around it, then it settles back to its size over the next second. I measured the pull
             by tracking each block of text frame by frame in the clip.
+            The grid of dots goes through the same field: the band dips into the click while it
+            gathers, then the dots burst out of it when the hole lets go.
           </p>
           <p className="body app-copy">
             Both use the same lens: nine reads of the texture at slightly different zooms, each with

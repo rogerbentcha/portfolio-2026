@@ -20,7 +20,7 @@ export const KEYS = {
   squash: [[0, 0.3], [0.27, 0.3], [0.3, 1], [0.44, 1], [0.48, 0]],
   rim: [[0, 0], [0.44, 0], [0.55, 1], [0.72, 1], [0.86, 0.35], [0.97, 0]],
   bdisp: [[0, 1], [0.5, 1], [0.65, 0.8], [0.75, 0.5], [0.85, 0.2], [0.95, 0]],
-  dot: [[0, 0.16], [0.27, 0.19], [0.34, 0.3]],
+  dot: [[0, 0.14], [0.27, 0.17], [0.34, 0.26]],
   hole: [[0, 0], [0.04, 0.005], [0.085, 0.013], [0.13, 0.027], [0.17, 0.045], [0.21, 0.07], [0.25, 0.08], [0.29, 0.077], [0.3, 0.06], [0.31, 0.02], [0.32, -0.006], [0.36, 0]],
   burst: [[0, 0.1], [0.42, 0.1], [0.5, 0.075], [0.57, 0.054], [0.62, 0.042], [0.66, 0.027], [0.72, 0.017], [0.79, 0.01], [0.89, 0]],
 } satisfies Record<string, Rows>
@@ -84,6 +84,7 @@ uniform vec4  uBtn;             // the clicked button, in uv: x0, y0, x1, y1
 
 const vec2 CENTRE = vec2(.5, -.3);   // centre of the arch, below the card
 const vec2 HOLE   = vec2(.5, .43);   // centre of that opening
+const vec3 STAGE  = vec3(.039, .039, .043);   // the page around the card
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -138,17 +139,23 @@ void main(){
   vec2 px = vUv * uRes;
   float a = aspect();
   float sdf = cardSdf(px);
+  float inCard = 1. - smoothstep(-.5 * uS, .5 * uS, sdf);   // nothing draws outside the card
 
   // ---- dots, one per cell, read at the cell centre ----
-  vec2 cid = floor(px / uCell);
+  // the dot grid falls into the black hole with the old card, then is thrown out with the new one;
+  // the rim on the card's edge stays put
+  float rD = length((vUv - uOrigin) * vec2(a, 1.));
+  float zD = uPull * (uHole - .6 * uBurst * uArise) * (.29 + .5 / max(rD, .1)) * (1. - uRim);
+  vec2 pw = (uOrigin + (vUv - uOrigin) * (1. + zD)) * uRes;   // where this pixel falls in the dot grid
+  vec2 cid = floor(pw / uCell);
   vec2 c = (cid + .5) * uCell, cu = c / uRes;
   float depth, ring = ringAmt(cu, depth);
   float rim = (1. - smoothstep(4. * uS, 28. * uS, -cardSdf(c))) * uRim * .7;
   float amt = max(ring, rim);
   float h = hash(cid), h2 = hash(cid + 17.);
   float keep = step(h, mix(.8, 1.02, uShape) * smoothstep(0., .5, amt));
-  float r = mix(uDot * mix(1., .7, smoothstep(.2, .5, depth)), .27, step(ring, rim)) * (.8 + .4 * h2) * sqrt(amt);
-  vec2 dd = abs(px - c) / uCell;
+  float r = mix(uDot * mix(1., .7, smoothstep(.2, .5, depth)), .24, step(ring, rim)) * (.8 + .4 * h2) * sqrt(amt);
+  vec2 dd = abs(pw - c) / uCell;
   float cd = mix(max(dd.x, dd.y), length(dd), .35);            // rounded squares, like an LED panel
   float dotm = (1. - smoothstep(r - .08, r + .02, cd)) * keep * step(cardSdf(c), 0.);
   dotm *= mix(1., .55, smoothstep(.15, .5, depth) * step(rim, ring));   // deep in the band the dots fade to a purple haze
@@ -157,8 +164,8 @@ void main(){
   vec3 rimCol = rainbow(ang >= 0. ? .9 + 1.7 * ang : .9 - .4 * ang);
   dotCol = mix(dotCol, rimCol, step(ring, rim));
 
-  if (uView > 2.5) { gl_FragColor = vec4(dotCol * dotm + .039, 1.); return; }
-  if (uView > 1.5) { gl_FragColor = vec4(vec3(dotm) + .039, 1.); return; }
+  if (uView > 2.5) { gl_FragColor = vec4(mix(STAGE, dotCol * dotm + .039, inCard), 1.); return; }
+  if (uView > 1.5) { gl_FragColor = vec4(mix(STAGE, vec3(dotm) + .039, inCard), 1.); return; }
 
   // ---- where this pixel sits ----
   float eo = uRo - frontDist(vUv);       // > 0: the front has passed
@@ -205,19 +212,18 @@ void main(){
   B *= mix(1., .25 + .75 * pix, fresh * .9 * open);
   // old over new; while gathering, the new card's bright parts already ghost through the band
   vec3 col = mix(B * min(bVis, 1.), A, aVis) + max(B - .25, 0.) * .5 * smoothstep(0., .1, eo) * (1. - uArise);
-  col = mix(col, vec3(.039, .039, .043), smoothstep(-.5 * uS, .5 * uS, sdf));   // the stage around the card
 
   if (uView > .5) {
     float lo = 1. - smoothstep(1. * uS, 2. * uS, abs(eo) * uRes.y);
     float li = 1. - smoothstep(1. * uS, 2. * uS, abs(inside) * uRes.y);
     col = col * .3 + .027 + vec3(ring * step(sdf, 0.)) * .35;   // .027 keeps the stage colour around the card
-    gl_FragColor = vec4(mix(mix(col, vec3(1., .48, .27), lo), vec3(.35, .8, 1.), li), 1.);
+    gl_FragColor = vec4(mix(STAGE, mix(mix(col, vec3(1., .48, .27), lo), vec3(.35, .8, 1.), li), inCard), 1.);
     return;
   }
 
   vec3 tint = mix(vec3(1.), dotCol, uOn.y);
   col += uOn.x > .5 ? tint * (dotm + .12 * ring * uShape) : dotCol * ring * .45 * uOn.y;
-  gl_FragColor = vec4(col, 1.);
+  gl_FragColor = vec4(mix(STAGE, col, inCard), 1.);
 }`
 
 const rr = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill() }
