@@ -1,0 +1,192 @@
+/* The halftone wave note. Every value comes from tokens.css. */
+
+.note-page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--space-48) var(--gutter);
+}
+.note-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-bottom: var(--space-32);
+}
+.note-kicker {
+  margin-top: var(--space-24);
+  color: var(--ink-muted);
+}
+.note,
+.note-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.note {
+  gap: var(--space-48);
+}
+.note-section > h2 {
+  margin: 0;
+  color: var(--ink);
+}
+.note code,
+.code-block pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.note p code {
+  padding: 1px var(--space-6);
+  border-radius: var(--space-6);
+  background: var(--surface-page);
+  color: var(--ink);
+}
+
+/* ---------- Live demo ---------- */
+
+.wave-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  margin: 0;
+}
+.wave-demo__stage {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-24) 0;
+  border-radius: var(--radius-20);
+  background: var(--surface-stage);
+}
+.wave-demo__canvas {
+  width: min(100%, 300px);
+  aspect-ratio: 300 / 340;
+  cursor: pointer;
+}
+.wave-demo__controls,
+.wave-demo__layers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-10);
+}
+.wave-demo__range {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--ink);
+}
+.wave-demo__phase {
+  width: 64px;
+  color: var(--ink-muted);
+}
+.wave-btn,
+.wave-demo__speed,
+.wave-chip {
+  padding: var(--space-6) var(--space-12);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--scene-fog);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+.wave-btn {
+  min-width: 72px;
+}
+.wave-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.wave-chip input {
+  margin: 0;
+  accent-color: var(--ink);
+}
+.wave-btn:focus-visible,
+.wave-demo__speed:focus-visible,
+.wave-chip:has(:focus-visible),
+.wave-demo__range:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.wave-demo__caption {
+  color: var(--gray-700);
+}
+
+/* ---------- Frames and phases ---------- */
+
+.note-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.note-frames li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.note-frames img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-12);
+  background: var(--surface-stage);
+}
+.note-timeline {
+  display: flex;
+  gap: 2px;
+}
+.note-timeline span {
+  padding: var(--space-6) var(--space-8);
+  overflow: hidden;
+  background: var(--scene-fog);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.note-timeline span:first-child {
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+.note-timeline span:last-child {
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+.note-phases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin: 0;
+}
+.note-phases dt {
+  color: var(--ink);
+}
+.note-phases dd {
+  margin: var(--space-6) 0 0;
+}
+.note-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding-left: var(--space-20);
+}
+
+/* ---------- Code ---------- */
+
+.code-block {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-12);
+  background: var(--surface-page);
+}
+.code-block__title {
+  padding: var(--space-8) var(--space-16);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-muted);
+}
+.code-block pre {
+  margin: 0;
+  padding: var(--space-16);
+  overflow-x: auto;
+  line-height: 1.55;
+  /* shiki paints its own background; keep the block's */
+  background: transparent !important;
+}

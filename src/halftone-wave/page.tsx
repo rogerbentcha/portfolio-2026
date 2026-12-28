@@ -1,0 +1,197 @@
+import { Link } from 'react-router'
+import { Code } from './code'
+import { FS, PHASES } from './shader'
+import shaderSrc from './shader.ts?raw'
+import { WaveDemo } from './wave-demo'
+import './halftone-wave.css'
+
+const FRAMES = [
+  ['008', '0.04 s', 'The button starts to break into dots.'],
+  ['016', '0.19 s', 'A band of dots gathers at the bottom. The text splits into colours.'],
+  ['028', '0.42 s', 'The band is at its widest.'],
+  ['034', '0.53 s', 'The front rises, now as an arch.'],
+  ['040', '0.64 s', 'Old content piles up against it.'],
+  ['046', '0.75 s', 'The front reaches the top. The new card opens in the middle.'],
+  ['056', '0.94 s', 'The new card streams out of the opening.'],
+  ['072', '1.25 s', 'A rainbow stays on the edge. The colour split fades.'],
+  ['095', '1.68 s', 'Settled.'],
+]
+
+const PHASE_TEXT = [
+  'The click. The button dithers away and a flat band of small dots grows from the bottom. Everything above starts to split into rainbow copies, pulled toward the click.',
+  'The band bends into an arch and sweeps up in about a sixth of a second. Rows just ahead of it are squashed into it and jump sideways.',
+  'An opening grows in the middle of the band. The new card comes out of it, still split into colours and drawn as dots.',
+  'The band shrinks to a rainbow rim on the card edge, then fades. The new card sharpens.',
+]
+
+/**
+ * The lines of `src` from the first one containing `from` to the next one containing `to`.
+ * A `to` of `}` means the function's own closing brace, alone at column 0.
+ */
+function pick(src: string, from: string, to: string) {
+  const lines = src.split('\n')
+  const a = lines.findIndex((l) => l.includes(from))
+  const b = lines.findIndex((l, i) => i > a && (to === '}' ? l === to : l.includes(to)))
+  if (a < 0 || b < 0) throw new Error(`pick: "${from}" … "${to}" not found`)
+  return lines.slice(a, b + 1).join('\n')
+}
+
+/** An interactive note: the halftone wave transition, taken apart and rebuilt as one shader. */
+export function HalftoneWavePage() {
+  return (
+    <div className="note-page">
+      <title>How the halftone wave works · Roger BENTCHA</title>
+      <meta
+        name="description"
+        content="A card transition with a wave of rainbow dots, taken apart frame by frame and rebuilt as one fragment shader. Live demos and code."
+      />
+
+      <header className="note-header">
+        <Link className="sp-mention label" to="/">
+          Roger BENTCHA
+        </Link>
+        <p className="label note-kicker">Notes · Shaders</p>
+        <h1 className="sp-headline display-xl">How the halftone wave works</h1>
+        <p className="body app-copy">
+          A card changes state behind a wave of rainbow dots. I took the clip apart frame by frame
+          and rebuilt it as one fragment shader. Everything below is live: play it, scrub it, slow
+          it down, switch layers off.
+        </p>
+      </header>
+
+      <main id="main" className="note">
+        <WaveDemo
+          layers
+          caption="The whole effect. Click the card to replay, drag to scrub, switch a layer off to see what it adds."
+        />
+
+        <section className="note-section">
+          <h2 className="headline">What the clip shows</h2>
+          <p className="body app-copy">
+            The clip runs at 53 frames a second and the change takes 94 frames: 1.8 seconds. These
+            are nine of them, timed from the click.
+          </p>
+          <ol className="note-frames">
+            {FRAMES.map(([n, time, text]) => (
+              <li key={n}>
+                <img src={`/notes/halftone-wave/v${n}.jpg`} width={240} height={272} alt={text} loading="lazy" />
+                <span className="label">{time}</span>
+                <span className="body app-copy">{text}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="body app-copy">It happens in four phases:</p>
+          <div className="note-timeline" aria-hidden="true">
+            {PHASES.map((p, i) => (
+              <span key={p.name} className="label" style={{ flexGrow: p.end - (PHASES[i - 1]?.end ?? 0) }}>
+                {p.name}
+              </span>
+            ))}
+          </div>
+          <dl className="note-phases">
+            {PHASES.map((p, i) => (
+              <div key={p.name}>
+                <dt className="label">{p.name}</dt>
+                <dd className="body app-copy">{PHASE_TEXT[i]}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">Two pictures and a number</h2>
+          <p className="body app-copy">
+            The shader only sees two pictures of the card, the old state and the new one, each drawn
+            into a canvas and used as a texture. It also gets the progress <code>t</code>, from 0 to
+            1.
+          </p>
+          <p className="body app-copy">
+            One number is not enough to drive ten moving parts, each with its own timing. So
+            JavaScript turns <code>t</code> into ten values with keyframes I read off the clip, and
+            sends each one to the shader as a uniform.
+          </p>
+          <Code lang="typescript" title="shader.ts" code={pick(shaderSrc, '// The timeline.', '} satisfies')} />
+          <Code lang="typescript" title="shader.ts" code={pick(shaderSrc, '/** The value of one keyframed', '}')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">1. One front, two shapes</h2>
+          <p className="body app-copy">
+            Everything follows a front: a line that has or has not reached each pixel yet. While
+            the dots gather it is flat. Then it bends into an arch whose centre sits below the card,
+            so the middle reaches the top first. A second front, an oval in the middle, opens to let
+            the new card out.
+          </p>
+          <WaveDemo view={1} caption="Orange: the outer front. Blue: the opening. Grey: where the dots live." />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// how far the front must travel', 'float holeDist')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">2. Dots, one per cell</h2>
+          <p className="body app-copy">
+            The card is cut into 7 px cells. Each cell asks once, at its centre, how deep it sits in
+            the band, and draws one rounded square sized by that. A random number per cell drops
+            some of them, so the edge of the band looks ragged, not ruled.
+          </p>
+          <WaveDemo view={2} caption="Only the dots, in white." />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// ---- dots, one per cell', 'dotm *= mix')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">3. Colour by depth</h2>
+          <p className="body app-copy">
+            The colour comes from depth too. Yellow and orange at the leading edge, then red,
+            magenta, violet and blue deep inside. A small shift from left to right and a little
+            noise per dot keep the stripes from looking printed.
+          </p>
+          <WaveDemo view={3} caption="The same dots, coloured." />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// the band: yellow-orange', '}')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">4. The colour split</h2>
+          <p className="body app-copy">
+            The rainbow copies of the text are nine reads of the same texture along the line from
+            the click. Each read gets its own colour weight: red near the click, blue away from it.
+            Spread the reads apart and the copies separate. Scale them toward a point and they
+            become streaks: that is how the new card comes out of the opening.
+          </p>
+          <WaveDemo on={[0, 0, 1, 0, 0]} caption="Only the colour split: no dots, no smear." />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// average 9 reads', '}')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">5. Squash and smear</h2>
+          <p className="body app-copy">
+            Just ahead of the front, the old card is read from a little further back, so its content
+            piles up against the front like it is being pulled in. Thin rows also jump sideways, 30
+            times a second, which gives the glitch.
+          </p>
+          <WaveDemo on={[0, 0, 0, 1, 1]} caption="Only the squash and the smear." />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// smear: thin rows', 'vec3 A = spectral')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">6. Putting it together</h2>
+          <p className="body app-copy">
+            The last step decides, per pixel, how much of each card shows. The clicked button
+            dithers away in a 2 × 2 pattern. Once the front rises, the old card disappears behind
+            it. The new card shows through the opening, still as dots while it is fresh. The dots go
+            on top.
+          </p>
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// the clicked button dithers away', 'vec3 col = mix(B')} />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">On a real interface</h2>
+          <ul className="note-list body app-copy">
+            <li>Draw both states into textures: a canvas as here, or a snapshot of the DOM.</li>
+            <li>Pass the click point as the origin, so the wave starts under the finger.</li>
+            <li>Keep it short. The clip takes 1.8 s; on a button people press often, run it faster.</li>
+            <li>With reduced motion, swap the states with a plain cross-fade.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  )
+}

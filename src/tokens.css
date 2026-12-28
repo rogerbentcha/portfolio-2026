@@ -30,6 +30,14 @@
   --copy: clamp(14px, 14px + (100svh - 740px) / 60, 15px);
   --stack-term-width: 86px;
   --font-sans: Inter, "Inter Fallback", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --surface-stage: #0a0a0b;
+  --line-soft: rgba(0, 0, 0, 0.08);
+  --space-12: 12px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --radius-12: 12px;
+  --radius-20: 20px;
 }
 .display-xl { font-size: 38px; line-height: 1.2; font-weight: 500; letter-spacing: -1px; }
 .headline { font-size: 28px; line-height: 1.2105; font-weight: 500; letter-spacing: -0.0263em; }
