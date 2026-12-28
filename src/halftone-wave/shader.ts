@@ -22,7 +22,7 @@ export const KEYS = {
   bdisp: [[0, 1], [0.5, 1], [0.65, 0.8], [0.75, 0.5], [0.85, 0.2], [0.95, 0]],
   dot: [[0, 0.16], [0.27, 0.19], [0.34, 0.3]],
   hole: [[0, 0], [0.04, 0.005], [0.085, 0.013], [0.13, 0.027], [0.17, 0.045], [0.21, 0.07], [0.25, 0.08], [0.29, 0.077], [0.3, 0.06], [0.31, 0.02], [0.32, -0.006], [0.36, 0]],
-  burst: [[0, 0.12], [0.42, 0.12], [0.5, 0.09], [0.57, 0.065], [0.62, 0.05], [0.66, 0.033], [0.72, 0.02], [0.79, 0.012], [0.89, 0]],
+  burst: [[0, 0.1], [0.42, 0.1], [0.5, 0.075], [0.57, 0.054], [0.62, 0.042], [0.66, 0.027], [0.72, 0.017], [0.79, 0.01], [0.89, 0]],
 } satisfies Record<string, Rows>
 
 /** The value of one keyframed track at progress t, eased between rows. */
@@ -79,12 +79,11 @@ uniform float uRi;              // radius of the opening in the middle that lets
 uniform float uDissolve;        // how much of the clicked button has dithered away
 uniform float uArise;           // 0 while gathering, 1 once the front rises and eats the old card
 uniform float uHole;            // old card shrinking into the click (a zoom about it)
-uniform float uBurst;           // new card thrown out of the hole, magnified, settling back
+uniform float uBurst;           // new card thrown back out of the same hole, settling back
 uniform vec4  uBtn;             // the clicked button, in uv: x0, y0, x1, y1
 
 const vec2 CENTRE = vec2(.5, -.3);   // centre of the arch, below the card
 const vec2 HOLE   = vec2(.5, .43);   // centre of that opening
-const vec2 RELEASE = vec2(.5, .27);  // the new card is thrown out of this point, just above the click
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -178,19 +177,20 @@ void main(){
   vec2 nr = mix(vec2(0., 1.), (vUv - CENTRE) * vec2(a, 1.), uShape);
   nr = nr / max(length(nr), 1e-4) / vec2(a, 1.);
   float squash = uPull * uSquash * 2. * max(-eo, 0.) * exp(min(eo, 0.) / .03);
-  // the black hole: the old card shrinks into the click; the clicked button stays put and dithers away
+  // the black hole: one field about the click for both cards, a zoom plus a pull of fixed length,
+  // so rows near the click bend more. The clicked button stays put and dithers away.
   float aboveBtn = smoothstep(uBtn.w, uBtn.w + .04, vUv.y);   // 0 on the button row, 1 a few px above it
-  // a pull of fixed length toward the click plus a zoom: rows near it bend in more
   float rA = length((vUv - uOrigin) * vec2(a, 1.));
-  float zA = uPull * uHole * (.29 + .5 / max(rA, .02)) * aboveBtn;
+  float bend = uPull * (.29 + .5 / max(rA, .02)) * aboveBtn;
+  float zA = uHole * bend;   // the old card falls in
   float sA = uOn.z * (.9 * abs(zA) + .03 * smoothstep(-.1, 0., eo) * uShape / max(rA, .1));   // and just ahead of the front
   vec3 A = lens(uFrom, vUv + o + nr * squash, uOrigin, zA, sA);
 
-  // new card: thrown out of the hole magnified, then settling back; split into a rainbow, dot-matrix while fresh
+  // new card: the same field run backwards, thrown out of the hole and settling back; split into a rainbow, dot-matrix while fresh
   // in the video the new button is clean at once while the content above it still shimmers
   float sB = uOn.z * (.035 * fresh + .03 * uBDisp * smoothstep(.19, .3, vUv.y));
-  float zB = uPull * uBurst * aboveBtn;
-  vec3 B = lens(uTo, vUv + o, RELEASE, -zB, -uOn.z * .6 * zB - sB * .8);
+  float zB = -uBurst * bend * smoothstep(uBtn.w, uBtn.w + .12, vUv.y);   // fade out well above the button, or it gets pushed up into view
+  vec3 B = lens(uTo, vUv + o, uOrigin, zB, uOn.z * .6 * zB - sB * .8);
   float pix = 1. - smoothstep(.45, .55, cd);
 
   // the clicked button dithers away: 2 px squares drop out in a 2x2 ordered pattern
