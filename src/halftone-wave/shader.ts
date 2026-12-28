@@ -17,11 +17,12 @@ export const KEYS = {
   dissolve: [[0, 0], [0.02, 0.25], [0.06, 0.4], [0.1, 0.5], [0.15, 0.7], [0.2, 0.9], [0.23, 1]],
   arise: [[0, 0], [0.27, 0], [0.29, 1]],
   shape: [[0, 0], [0.28, 0], [0.34, 1]],
-  gather: [[0, 0], [0.05, 0.3], [0.26, 1], [0.31, 0.3], [0.38, 0.25], [0.5, 0]],
   squash: [[0, 0.3], [0.27, 0.3], [0.3, 1], [0.44, 1], [0.48, 0]],
   rim: [[0, 0], [0.44, 0], [0.55, 1], [0.72, 1], [0.86, 0.35], [0.97, 0]],
   bdisp: [[0, 1], [0.5, 1], [0.65, 0.8], [0.75, 0.5], [0.85, 0.2], [0.95, 0]],
   dot: [[0, 0.16], [0.27, 0.19], [0.34, 0.3]],
+  hole: [[0, 0], [0.04, 0.005], [0.085, 0.013], [0.13, 0.027], [0.17, 0.045], [0.21, 0.07], [0.25, 0.08], [0.29, 0.077], [0.3, 0.06], [0.31, 0.02], [0.32, -0.006], [0.36, 0]],
+  burst: [[0, 0.12], [0.42, 0.12], [0.5, 0.09], [0.57, 0.065], [0.62, 0.05], [0.66, 0.033], [0.72, 0.02], [0.79, 0.012], [0.89, 0]],
 } satisfies Record<string, Rows>
 
 /** The value of one keyframed track at progress t, eased between rows. */
@@ -66,11 +67,10 @@ uniform float uCell;            // dot cell size in pixels
 uniform float uS;               // pixels per card pixel (retina scale)
 uniform float uView;            // 0 final, 1 fronts, 2 dots, 3 coloured dots
 uniform vec4  uOn;              // dots, colour, colour split, smear (0 or 1)
-uniform float uPull;            // squash and streaks (0 or 1)
+uniform float uPull;            // the black hole's pull and the squash (0 or 1)
 // the timeline, keyframed in JS from the video
 uniform float uRo;              // height reached by the front that eats the old card
 uniform float uShape;           // 0 = flat band, 1 = arch
-uniform float uGather;          // colour split on the old card
 uniform float uSquash;          // old content piled up against the front
 uniform float uRim;             // dots left on the card's border
 uniform float uBDisp;           // colour split left on the new card
@@ -78,11 +78,13 @@ uniform float uDot;             // dot radius in the band, in cells
 uniform float uRi;              // radius of the opening in the middle that lets the new card out
 uniform float uDissolve;        // how much of the clicked button has dithered away
 uniform float uArise;           // 0 while gathering, 1 once the front rises and eats the old card
+uniform float uHole;            // old card shrinking into the click (a zoom about it)
+uniform float uBurst;           // new card thrown out of the hole, magnified, settling back
 uniform vec4  uBtn;             // the clicked button, in uv: x0, y0, x1, y1
 
 const vec2 CENTRE = vec2(.5, -.3);   // centre of the arch, below the card
 const vec2 HOLE   = vec2(.5, .43);   // centre of that opening
-const vec2 STREAK = vec2(.5, .14);   // where the new card's streaks point: back at the click
+const vec2 RELEASE = vec2(.5, .27);  // the new card is thrown out of this point, just above the click
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -121,18 +123,14 @@ float ringAmt(vec2 uv, out float depth){
   return smoothstep(0., .035, depth) * (1. - smoothstep(.5, .68, depth)) * (1. - smoothstep(-.09, 0., ei));
 }
 
-// average 9 reads along the ray from centre: k pulls content toward it (a zoom streak),
-// s spreads the reads into a rainbow: blue away from the centre, red toward it
-vec3 spectral(sampler2D tex, vec2 uv, vec2 centre, float k, float s){
-  float a = aspect();
-  vec2 r = (uv - centre) * vec2(a, 1.);
-  vec2 dir = r / max(length(r), 1e-4) / vec2(a, 1.);
+// a lens about c: zoom by z (> 0 shrinks the picture into c, < 0 magnifies it out of c),
+// spread over 9 reads into a rainbow: red zoomed by z + sz / 2, blue by z - sz / 2
+vec3 lens(sampler2D tex, vec2 uv, vec2 c, float z, float sz){
   vec3 sum = vec3(0.), wsum = vec3(0.);
   for (int i = 0; i < 9; i++) {
     float f = float(i) / 8.;
-    vec2 q = centre + (uv - centre) * (1. + k * f) + dir * s * (f - .5);
-    vec3 w = pow(rainbow(1. - .67 * (1. - f)), vec3(3.));   // narrow peaks: distinct copies
-    sum += texture2D(tex, q).rgb * w; wsum += w;
+    vec3 w = pow(rainbow(1. - .67 * (1. - f)), vec3(3.));
+    sum += texture2D(tex, c + (uv - c) * (1. + z + sz * (f - .5))).rgb * w; wsum += w;
   }
   return sum / wsum;
 }
@@ -180,14 +178,19 @@ void main(){
   vec2 nr = mix(vec2(0., 1.), (vUv - CENTRE) * vec2(a, 1.), uShape);
   nr = nr / max(length(nr), 1e-4) / vec2(a, 1.);
   float squash = uPull * uSquash * 2. * max(-eo, 0.) * exp(min(eo, 0.) / .03);
-  float sA = uOn.z * (.032 * uGather + .03 * smoothstep(-.1, 0., eo) * uShape);
-  vec3 A = spectral(uFrom, vUv + o + nr * squash, uOrigin, 0., sA);
+  // the black hole: the old card shrinks into the click; the clicked button stays put and dithers away
+  float aboveBtn = smoothstep(uBtn.w, uBtn.w + .04, vUv.y);   // 0 on the button row, 1 a few px above it
+  // a pull of fixed length toward the click plus a zoom: rows near it bend in more
+  float rA = length((vUv - uOrigin) * vec2(a, 1.));
+  float zA = uPull * uHole * (.29 + .5 / max(rA, .02)) * aboveBtn;
+  float sA = uOn.z * (.9 * abs(zA) + .03 * smoothstep(-.1, 0., eo) * uShape / max(rA, .1));   // and just ahead of the front
+  vec3 A = lens(uFrom, vUv + o + nr * squash, uOrigin, zA, sA);
 
-  // new card: streaks out of the opening, split into a rainbow, dot-matrix while fresh
-  float kB = uPull * .18 * fresh;
+  // new card: thrown out of the hole magnified, then settling back; split into a rainbow, dot-matrix while fresh
   // in the video the new button is clean at once while the content above it still shimmers
   float sB = uOn.z * (.035 * fresh + .03 * uBDisp * smoothstep(.19, .3, vUv.y));
-  vec3 B = spectral(uTo, vUv + o, STREAK, kB, sB);
+  float zB = uPull * uBurst * aboveBtn;
+  vec3 B = lens(uTo, vUv + o, RELEASE, -zB, -uOn.z * .6 * zB - sB * .8);
   float pix = 1. - smoothstep(.45, .55, cd);
 
   // the clicked button dithers away: 2 px squares drop out in a 2x2 ordered pattern
@@ -202,6 +205,7 @@ void main(){
   B *= mix(1., .25 + .75 * pix, fresh * .9 * open);
   // old over new; while gathering, the new card's bright parts already ghost through the band
   vec3 col = mix(B * min(bVis, 1.), A, aVis) + max(B - .25, 0.) * .5 * smoothstep(0., .1, eo) * (1. - uArise);
+  col = mix(col, vec3(.039, .039, .043), smoothstep(-.5 * uS, .5 * uS, sdf));   // the stage around the card
 
   if (uView > .5) {
     float lo = 1. - smoothstep(1. * uS, 2. * uS, abs(eo) * uRes.y);
@@ -239,8 +243,7 @@ export function cardTex(kind: 'a' | 'b', S: number) {
   const ink = 'rgba(255,255,255,.93)', mut = 'rgba(255,255,255,.52)', F = 'Inter, system-ui, sans-serif'
   const t = (s: string, x: number, y: number, font: string, col: string, al: CanvasTextAlign = 'center') => { g.font = font; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y) }
   g.textBaseline = 'middle'
-  g.fillStyle = '#0a0a0b'; g.fillRect(0, 0, LW, LH)
-  rr(g, 8, 8, 284, 324, 20, '#1c1c1e')
+  g.fillStyle = '#1c1c1e'; g.fillRect(0, 0, LW, LH)   // card colour everywhere: the shader cuts the card's shape, so warps never pull its edge in
   if (kind === 'a') {
     g.fillStyle = ink; g.beginPath()
     ;[[150, 36], [154, 46], [154, 50], [170, 58], [170, 62], [154, 58], [154, 66], [159, 70], [159, 72], [150, 70], [141, 72], [141, 70], [146, 66], [146, 58], [130, 62], [130, 58], [146, 50], [146, 46]].forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b))

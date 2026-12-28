@@ -7,20 +7,20 @@ import './halftone-wave.css'
 
 const FRAMES = [
   ['008', '0.04 s', 'The button starts to break into dots.'],
-  ['016', '0.19 s', 'A band of dots gathers at the bottom. The text splits into colours.'],
-  ['028', '0.42 s', 'The band is at its widest.'],
-  ['034', '0.53 s', 'The front rises, now as an arch.'],
+  ['016', '0.19 s', 'Everything starts to fall toward the click and splits into colours.'],
+  ['028', '0.42 s', 'Pulled in as far as it goes: the plane has dropped 19 px.'],
+  ['034', '0.53 s', 'The pull lets go and the content snaps back. The front rises as an arch.'],
   ['040', '0.64 s', 'Old content piles up against it.'],
   ['046', '0.75 s', 'The front reaches the top. The new card opens in the middle.'],
-  ['056', '0.94 s', 'The new card streams out of the opening.'],
+  ['056', '0.94 s', 'The new card comes out magnified, then shrinks back to its size.'],
   ['072', '1.25 s', 'A rainbow stays on the edge. The colour split fades.'],
   ['095', '1.68 s', 'Settled.'],
 ]
 
 const PHASE_TEXT = [
-  'The click. The button dithers away and a flat band of small dots grows from the bottom. Everything above starts to split into rainbow copies, pulled toward the click.',
-  'The band bends into an arch and sweeps up in about a sixth of a second. Rows just ahead of it are squashed into it and jump sideways.',
-  'An opening grows in the middle of the band. The new card comes out of it, still split into colours and drawn as dots.',
+  'The click. The button dithers away and a flat band of small dots grows from the bottom. Everything above falls toward the click, like into a black hole: it shrinks toward it, rows close to it are pulled in further and bend, and the content splits into rainbow copies.',
+  'The black hole lets go: the old content snaps back, a hair past where it was. The band bends into an arch and sweeps up in about a sixth of a second. Rows just ahead of it are squashed into it and jump sideways.',
+  'An opening grows in the middle of the band. The new card is thrown out of it: magnified by about a tenth, it shrinks back to its size over the next second, still split into colours and drawn as dots.',
   'The band shrinks to a rainbow rim on the card edge, then fades. The new card sharpens.',
 ]
 
@@ -106,8 +106,8 @@ export function HalftoneWavePage() {
             1.
           </p>
           <p className="body app-copy">
-            One number is not enough to drive ten moving parts, each with its own timing. So
-            JavaScript turns <code>t</code> into ten values with keyframes I read off the clip, and
+            One number is not enough to drive eleven moving parts, each with its own timing. So
+            JavaScript turns <code>t</code> into eleven values with keyframes I read off the clip, and
             sends each one to the shader as a uniform.
           </p>
           <Code lang="typescript" title="shader.ts" code={pick(shaderSrc, '// The timeline.', '} satisfies')} />
@@ -149,15 +149,28 @@ export function HalftoneWavePage() {
         </section>
 
         <section className="note-section">
-          <h2 className="headline">4. The colour split</h2>
+          <h2 className="headline">4. The black hole</h2>
           <p className="body app-copy">
-            The rainbow copies of the text are nine reads of the same texture along the line from
-            the click. Each read gets its own colour weight: red near the click, blue away from it.
-            Spread the reads apart and the copies separate. Scale them toward a point and they
-            become streaks: that is how the new card comes out of the opening.
+            The click is a black hole. While the dots gather, the old card falls into it: each
+            pixel reads the texture a little further from the click, so the picture shrinks toward
+            it. The pull has two parts. A zoom moves everything by the same share of its distance,
+            about 8%. A fixed pull of about 14 px moves near rows as much as far ones, so near the
+            click they move twice as far and bend. Then the hole lets go and the content snaps back.
           </p>
-          <WaveDemo on={[0, 0, 1, 0, 0]} caption="Only the colour split: no dots, no smear." />
-          <Code lang="glsl" title="fragment shader" code={pick(FS, '// average 9 reads', '}')} />
+          <p className="body app-copy">
+            The new card does the opposite. It is thrown out of a point just above the click,
+            magnified by about a tenth, and shrinks back to its size over the next second. I
+            measured both by tracking each block of text frame by frame in the clip; the shader
+            stays within 3 px of it.
+          </p>
+          <p className="body app-copy">
+            Both use the same lens: nine reads of the texture at slightly different zooms, each with
+            its own colour weight. Red reads are zoomed most and blue least, so the copies split
+            into a rainbow along the pull.
+          </p>
+          <WaveDemo on={[0, 0, 1, 0, 1]} caption="Only the pull and the colour split: no dots, no smear." />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// a lens about c', '}')} />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// the black hole: the old card', 'vec3 B = lens')} />
         </section>
 
         <section className="note-section">
@@ -168,7 +181,7 @@ export function HalftoneWavePage() {
             times a second, which gives the glitch.
           </p>
           <WaveDemo on={[0, 0, 0, 1, 1]} caption="Only the squash and the smear." />
-          <Code lang="glsl" title="fragment shader" code={pick(FS, '// smear: thin rows', 'vec3 A = spectral')} />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// smear: thin rows', 'float squash')} />
         </section>
 
         <section className="note-section">

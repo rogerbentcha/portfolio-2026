@@ -4,10 +4,11 @@ import { CanvasTexture, LinearFilter, ShaderMaterial, Vector2 } from 'three'
 import { cardTex, DURATION, FS, GEOMETRY, KEYS, kf, LW, PHASES, VS } from './shader'
 
 const TRACKS = [
-  ['uRo', 'ro'], ['uRi', 'ri'], ['uShape', 'shape'], ['uGather', 'gather'], ['uSquash', 'squash'],
+  ['uRo', 'ro'], ['uRi', 'ri'], ['uShape', 'shape'], ['uSquash', 'squash'],
   ['uRim', 'rim'], ['uBDisp', 'bdisp'], ['uDot', 'dot'], ['uDissolve', 'dissolve'], ['uArise', 'arise'],
+  ['uHole', 'hole'], ['uBurst', 'burst'],
 ] as const
-const LAYERS = ['Dots', 'Colour', 'Colour split', 'Smear', 'Squash'] as const
+const LAYERS = ['Dots', 'Colour', 'Colour split', 'Smear', 'Pull'] as const
 const SPEEDS = [1, 0.5, 0.25]
 const HOLD = 0.35 // the loop rests on the new card for this share of a run before starting again
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
