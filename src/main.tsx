@@ -22,6 +22,11 @@ const router = createBrowserRouter([
     ErrorBoundary: RouteErrorPage,
     children: [
       { index: true, Component: HomePage },
+      {
+        path: 'notes/halftone-wave',
+        // three.js and the highlighter load only on this page
+        lazy: async () => ({ Component: (await import('./halftone-wave/page')).HalftoneWavePage }),
+      },
       { path: '*', Component: NotFoundPage },
     ],
   },
