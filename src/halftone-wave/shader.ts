@@ -2,10 +2,7 @@
 // rainbow dots. Every timing value was read off the reference clip frame by frame.
 
 export const LW = 300
-export const LH = 340 // the card canvas, in CSS px
-const CARD = [8, 8, 292, 332] // card rectangle in px
-const BTN = [150, 294] // centre of the clicked button in px
-const BTN_BOX = [25, 274, 275, 314] // the button itself
+export const LH = 340 // the boarding card's canvas, in CSS px
 export const DURATION = 1.78 // seconds: 94 frames at 53 fps
 
 type Rows = [number, number][]
@@ -49,12 +46,30 @@ export const PHASES = [
 export const VS = /* glsl */ `varying vec2 vUv;
 void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`
 
+/** One card the wave can run over: its canvas, shape, button, direction and colours. */
+export interface CardSpec {
+  lw: number
+  lh: number // the canvas, in card px; the card sits 8 px inside it
+  card: number[] // card rectangle in px: x0, y0, x1, y1
+  btn: number[] // centre of the clicked button in px
+  btnBox: number[] // the button itself
+  radius: number // corner radius in px
+  axis: 0 | 1 // 0: the wave rises from the bottom, 1: it runs in from the right
+  centre: number[] // centre of the arch, in wave space (across, along)
+  hole: number[] // centre of the opening that lets the new card out, in wave space
+  pal: number[] // six rgb colours of the band, front to deep
+  rim: 0 | 1 // the rim left on the edge: 0 a rainbow round the card, 1 the card's own colours
+  draw: (kind: 'a' | 'b', S: number) => HTMLCanvasElement
+}
+
 /** Card geometry in uv (origin bottom left), for the uniforms. */
-export const GEOMETRY = {
-  card: [CARD[0] / LW, 1 - CARD[3] / LH, CARD[2] / LW, 1 - CARD[1] / LH],
-  origin: [BTN[0] / LW, 1 - BTN[1] / LH],
-  button: [BTN_BOX[0] / LW, 1 - BTN_BOX[3] / LH, BTN_BOX[2] / LW, 1 - BTN_BOX[1] / LH],
-} as const
+export function geometry({ lw, lh, card, btn, btnBox }: CardSpec) {
+  return {
+    card: [card[0] / lw, 1 - card[3] / lh, card[2] / lw, 1 - card[1] / lh],
+    origin: [btn[0] / lw, 1 - btn[1] / lh],
+    button: [btnBox[0] / lw, 1 - btnBox[3] / lh, btnBox[2] / lw, 1 - btnBox[1] / lh],
+  }
+}
 
 export const FS = /* glsl */ `varying vec2 vUv;
 uniform sampler2D uFrom, uTo;   // old and new state of the card
@@ -81,40 +96,57 @@ uniform float uArise;           // 0 while gathering, 1 once the front rises and
 uniform float uHole;            // old card shrinking into the click (a zoom about it)
 uniform float uBurst;           // new card thrown back out of the same hole, settling back
 uniform vec4  uBtn;             // the clicked button, in uv: x0, y0, x1, y1
+// the card itself
+uniform float uRadius;          // corner radius in card pixels
+uniform float uAxis;            // 0: the wave rises from the bottom, 1: it runs in from the right
+uniform vec2  uCentre;          // centre of the arch, past the card's far edge, in wave space
+uniform vec2  uHoleC;           // centre of the opening, in wave space
+uniform vec3  uPal[6];          // colours of the band, front to deep
+uniform float uRimMode;         // 0: rainbow rim, 1: the band's colours
+uniform float uPress;           // 0 to 1: the button held down before the click
+uniform float uGain;            // brightness of the dots: 1 in the first clip, 1.5 in the banner
 
-const vec2 CENTRE = vec2(.5, -.3);   // centre of the arch, below the card
-const vec2 HOLE   = vec2(.5, .43);   // centre of that opening
 const vec3 STAGE  = vec3(.039, .039, .043);   // the page around the card
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
 vec3 rainbow(float h){ return .55 + .45 * cos(6.2832 * (h + vec3(0., .33, .67))); }
 
-// the band: yellow-orange at the front, then red, magenta, violet, blue deep inside
+// the band, from its front to deep inside; on the boarding card yellow-orange, red, magenta, violet, blue
 vec3 palette(float p){
   p = clamp(p, 0., 1.);
-  vec3 c = mix(vec3(.9, .85, .25), vec3(1., .55, .15), smoothstep(0., .12, p));
-  c = mix(c, vec3(1., .16, .22), smoothstep(.1, .3, p));
-  c = mix(c, vec3(.92, .22, .6), smoothstep(.28, .48, p));
-  c = mix(c, vec3(.6, .28, 1.), smoothstep(.45, .7, p));
-  return mix(c, vec3(.33, .42, 1.), smoothstep(.7, 1., p));
+  vec3 c = mix(uPal[0], uPal[1], smoothstep(0., .12, p));
+  c = mix(c, uPal[2], smoothstep(.1, .3, p));
+  c = mix(c, uPal[3], smoothstep(.28, .48, p));
+  c = mix(c, uPal[4], smoothstep(.45, .7, p));
+  return mix(c, uPal[5], smoothstep(.7, 1., p));
 }
 
 float aspect(){ return uRes.x / uRes.y; }
+// distances about the click, in units of the card's length along the wave
+vec2 metric(){ return uAxis > .5 ? vec2(1., 1. / aspect()) : vec2(aspect(), 1.); }
+
+// wave space: y runs along the wave, from the edge it starts at; x runs across it
+vec2 wv(vec2 uv){ return uAxis > .5 ? vec2(uv.y, 1. - uv.x) : uv; }
+// scales an across distance to the along one, so circles stay round
+float wk(){ return uAxis > .5 ? 1. / aspect() : aspect(); }
+// the button's far edge, in wave space: the black hole spares the button's own row
+float btnTop(){ return uAxis > .5 ? 1. - uBtn.x : uBtn.w; }
 
 float cardSdf(vec2 px){
   vec2 lo = uCard.xy * uRes, hi = uCard.zw * uRes, c = (lo + hi) * .5, b = (hi - lo) * .5;
-  float r = 20. * uS;
+  float r = uRadius * uS;
   vec2 q = abs(px - c) - b + r;
   return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
 }
 
 // how far the front must travel to reach uv: a flat line that bends into an arch
 float frontDist(vec2 uv){
-  float arch = length((uv - CENTRE) * vec2(aspect(), 1.)) + CENTRE.y;
-  return mix(uv.y, arch, uShape);
+  vec2 w = wv(uv);
+  float arch = length((w - uCentre) * vec2(wk(), 1.)) + uCentre.y;
+  return mix(w.y, arch, uShape);
 }
-float holeDist(vec2 uv){ return length((uv - HOLE) * vec2(aspect() * .55, 1.)); }
+float holeDist(vec2 uv){ return length((wv(uv) - uHoleC) * vec2(wk() * .55, 1.)); }
 
 // dots live in a band behind the front: a ragged leading edge, then they thin out deep inside
 float ringAmt(vec2 uv, out float depth){
@@ -144,13 +176,14 @@ void main(){
   // ---- dots, one per cell, read at the cell centre ----
   // the dot grid falls into the black hole with the old card, then is thrown out with the new one;
   // the rim on the card's edge stays put
-  float rD = length((vUv - uOrigin) * vec2(a, 1.));
+  float rD = length((vUv - uOrigin) * metric());
   float zD = uPull * (uHole - .6 * uBurst * uArise) * (.29 + .5 / max(rD, .1)) * (1. - uRim);
   vec2 pw = (uOrigin + (vUv - uOrigin) * (1. + zD)) * uRes;   // where this pixel falls in the dot grid
   vec2 cid = floor(pw / uCell);
   vec2 c = (cid + .5) * uCell, cu = c / uRes;
   float depth, ring = ringAmt(cu, depth);
-  float rim = (1. - smoothstep(4. * uS, 28. * uS, -cardSdf(c))) * uRim * .7;
+  float rimW = min(28. * uS, .25 * (uCard.w - uCard.y) * uRes.y);   // 28 px, less on a short pill
+  float rim = (1. - smoothstep(4. * uS, rimW, -cardSdf(c))) * uRim * min(.7 * uGain, 1.);
   float amt = max(ring, rim);
   float h = hash(cid), h2 = hash(cid + 17.);
   float keep = step(h, mix(.8, 1.02, uShape) * smoothstep(0., .5, amt));
@@ -158,11 +191,11 @@ void main(){
   vec2 dd = abs(pw - c) / uCell;
   float cd = mix(max(dd.x, dd.y), length(dd), .35);            // rounded squares, like an LED panel
   float dotm = (1. - smoothstep(r - .08, r + .02, cd)) * keep * step(cardSdf(c), 0.);
-  dotm *= mix(1., .55, smoothstep(.15, .5, depth) * step(rim, ring));   // deep in the band the dots fade to a purple haze
-  vec3 dotCol = palette(depth / .55 + .13 - (.5 - cu.x) * .35 + (hash(cid + 5.) - .5) * .22) * (.65 + .35 * hash(cid + 9.));
+  dotm *= mix(1., min(.55 * uGain, 1.), smoothstep(.15, .5, depth) * step(rim, ring));   // deep in the band the dots fade to a purple haze
+  vec3 dotCol = palette(depth / .55 + .13 - (.5 - wv(cu).x) * .35 + (hash(cid + 5.) - .5) * .22) * (.65 + .35 * hash(cid + 9.));
   float ang = atan(cu.y - .5, (cu.x - .5) * a) / 6.2832;
-  vec3 rimCol = rainbow(ang >= 0. ? .9 + 1.7 * ang : .9 - .4 * ang);
-  dotCol = mix(dotCol, rimCol, step(ring, rim));
+  vec3 rimCol = mix(rainbow(ang >= 0. ? .9 + 1.7 * ang : .9 - .4 * ang), palette(.15 + .7 * (.5 + .5 * cos(6.2832 * ang))), uRimMode);
+  dotCol = mix(dotCol, rimCol, step(ring, rim)) * uGain;
 
   if (uView > 2.5) { gl_FragColor = vec4(mix(STAGE, dotCol * dotm + .039, inCard), 1.); return; }
   if (uView > 1.5) { gl_FragColor = vec4(mix(STAGE, vec3(dotm) + .039, inCard), 1.); return; }
@@ -181,22 +214,27 @@ void main(){
   vec2 o = vec2(uOn.w * jit * .09 * zone, 0.);
 
   // old card: piled up against the front, split into a rainbow toward the click
-  vec2 nr = mix(vec2(0., 1.), (vUv - CENTRE) * vec2(a, 1.), uShape);
-  nr = nr / max(length(nr), 1e-4) / vec2(a, 1.);
+  vec2 nw = mix(vec2(0., 1.), (wv(vUv) - uCentre) * vec2(wk(), 1.), uShape);
+  nw = nw / max(length(nw), 1e-4) / vec2(wk(), 1.);
+  vec2 nr = uAxis > .5 ? vec2(-nw.y, nw.x) : nw;   // back from wave space to uv
   float squash = uPull * uSquash * 2. * max(-eo, 0.) * exp(min(eo, 0.) / .03);
   // the black hole: one field about the click for both cards, a zoom plus a pull of fixed length,
   // so rows near the click bend more. The clicked button stays put and dithers away.
-  float aboveBtn = smoothstep(uBtn.w, uBtn.w + .04, vUv.y);   // 0 on the button row, 1 a few px above it
-  float rA = length((vUv - uOrigin) * vec2(a, 1.));
+  float aboveBtn = smoothstep(btnTop(), btnTop() + .04, wv(vUv).y);   // 0 on the button row, 1 a few px past it
+  float rA = length((vUv - uOrigin) * metric());
   float bend = uPull * (.29 + .5 / max(rA, .02)) * aboveBtn;
   float zA = uHole * bend;   // the old card falls in
   float sA = uOn.z * (.9 * abs(zA) + .03 * smoothstep(-.1, 0., eo) * uShape / max(rA, .1));   // and just ahead of the front
-  vec3 A = lens(uFrom, vUv + o + nr * squash, uOrigin, zA, sA);
+    // the press before the click: the button dips about its centre (the card's own dip is a CSS scale)
+  vec2 bc = (uBtn.xy + uBtn.zw) * .5;
+  vec2 pb = abs(vUv - bc) * uRes - (uBtn.zw - uBtn.xy) * uRes * .5;
+  vec2 pa = max(pb.x, pb.y) < 4. * uS ? bc + (vUv - bc) / (1. - .035 * uPress) : vUv;
+  vec3 A = lens(uFrom, pa + o + nr * squash, uOrigin, zA, sA);
 
   // new card: the same field run backwards, thrown out of the hole and settling back; split into a rainbow, dot-matrix while fresh
   // in the video the new button is clean at once while the content above it still shimmers
-  float sB = uOn.z * (.035 * fresh + .03 * uBDisp * smoothstep(.19, .3, vUv.y));
-  float zB = -uBurst * bend * smoothstep(uBtn.w, uBtn.w + .12, vUv.y);   // fade out well above the button, or it gets pushed up into view
+  float sB = uOn.z * (.035 * fresh + .03 * uBDisp * smoothstep(.19, .3, wv(vUv).y));
+  float zB = -uBurst * bend * smoothstep(btnTop(), btnTop() + .12, wv(vUv).y);   // fade out well above the button, or it gets pushed up into view
   vec3 B = lens(uTo, vUv + o, uOrigin, zB, uOn.z * .6 * zB - sB * .8);
   float pix = 1. - smoothstep(.45, .55, cd);
 
@@ -210,6 +248,8 @@ void main(){
   float aVis = (1. - gone) * (1. - smoothstep(0., .02, eo) * uArise);
   float bVis = mix(1., (.45 + .55 * open) * smoothstep(0., .02, eo), uArise);
   B *= mix(1., .25 + .75 * pix, fresh * .9 * open);
+  // through the gaps of the dithered button: the card at first, the new button only as the gather ends
+  B = mix(B, mix(vec3(.11), B, mix(.5 * smoothstep(.8, 1., uDissolve), 1., uArise)), gone);
   // old over new; while gathering, the new card's bright parts already ghost through the band
   vec3 col = mix(B * min(bVis, 1.), A, aVis) + max(B - .25, 0.) * .5 * smoothstep(0., .1, eo) * (1. - uArise);
 
@@ -242,14 +282,22 @@ function dotText(g: CanvasRenderingContext2D, s: string, x: number, y: number, s
 }
 
 // one state of the boarding card, drawn into a 2D canvas used as a texture
-export function cardTex(kind: 'a' | 'b', S: number) {
+const ink = 'rgba(255,255,255,.93)', mut = 'rgba(255,255,255,.52)', F = 'Inter, system-ui, sans-serif'
+
+// a canvas of w × h card px at S device px each, filled with the card colour everywhere:
+// the shader cuts the card's shape, so warps never pull its edge in
+function paper(w: number, h: number, S: number) {
   const cv = document.createElement('canvas')
-  cv.width = Math.round(LW * S); cv.height = Math.round(LH * S)
+  cv.width = Math.round(w * S); cv.height = Math.round(h * S)
   const g = cv.getContext('2d')!; g.scale(S, S)
-  const ink = 'rgba(255,255,255,.93)', mut = 'rgba(255,255,255,.52)', F = 'Inter, system-ui, sans-serif'
-  const t = (s: string, x: number, y: number, font: string, col: string, al: CanvasTextAlign = 'center') => { g.font = font; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y) }
   g.textBaseline = 'middle'
-  g.fillStyle = '#1c1c1e'; g.fillRect(0, 0, LW, LH)   // card colour everywhere: the shader cuts the card's shape, so warps never pull its edge in
+  g.fillStyle = '#1c1c1e'; g.fillRect(0, 0, w, h)
+  const t = (s: string, x: number, y: number, font: string, col: string, al: CanvasTextAlign = 'center') => { g.font = font; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y) }
+  return { cv, g, t }
+}
+
+export function cardTex(kind: 'a' | 'b', S: number) {
+  const { cv, g, t } = paper(LW, LH, S)
   if (kind === 'a') {
     g.fillStyle = ink; g.beginPath()
     ;[[150, 36], [154, 46], [154, 50], [170, 58], [170, 62], [154, 58], [154, 66], [159, 70], [159, 72], [150, 70], [141, 72], [141, 70], [146, 66], [146, 58], [130, 62], [130, 58], [146, 50], [146, 46]].forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b))
@@ -282,3 +330,72 @@ export function cardTex(kind: 'a' | 'b', S: number) {
   return cv
 }
 
+
+// a small green plus made of dots, as on the deploy card once it is live
+function dotPlus(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.fillStyle = '#3fbf6a'
+  for (let i = -2; i <= 2; i++) for (const [a, b] of [[i, 0], [0, i]]) { g.beginPath(); g.arc(x + a * 2, y + b * 2, 0.9, 0, 7); g.fill() }
+}
+
+export function deployTex(kind: 'a' | 'b', S: number) {
+  const { cv, g, t } = paper(386, 264, S)
+  const live = kind === 'b'
+  if (live) dotPlus(g, 30, 34)
+  t(live ? 'Live in production' : 'Deploy to production', live ? 42 : 28, 34, `500 14px ${F}`, ink, 'left')
+  t(live ? 'Took 38 s' : 'acme-web', 358, 34, `13px ${F}`, mut, 'right')
+  const w = dotText(g, '2.5.0', live ? 136 : 112, 73, 26, ink)
+  t(live ? 'is live' : 'new release', (live ? 136 : 112) + w + 5, 79, `13px ${F}`, mut, 'left')
+  rr(g, 24, 104, 338, 77, 12, 'rgba(255,255,255,.045)')
+  g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(36, 142, 314, 1)
+  const rows = live ? [['Users on it', '100%'], ['Rollback', '2.4.3, one click']] : [['Changes', '12 commits from main'], ['Checks', '24 of 24 passed']]
+  rows.forEach(([l, v], i) => { t(l, 38, 123 + i * 39, `13px ${F}`, mut, 'left'); t(v, 348, 123 + i * 39, `500 13px ${F}`, ink, 'right') })
+  rr(g, 26, 196, 332, 42, 21, live ? 'rgba(255,255,255,.1)' : '#fff')
+  t(live ? 'Open site' : 'Deploy 2.5.0', 192, 217, `500 13px ${F}`, live ? ink : '#161618')
+  return cv
+}
+
+// a round avatar: skin, hair and a ring of card colour so the stack reads
+const FACES = [['#e0b494', '#6b4a2e'], ['#c98f6b', '#2a2320'], ['#f0cfae', '#d9b26a'], ['#a8714f', '#1d1a19']]
+function avatar(g: CanvasRenderingContext2D, x: number, y: number, i: number) {
+  const [skin, hair] = FACES[i % FACES.length]
+  g.save(); g.beginPath(); g.arc(x, y, 13, 0, 7); g.fillStyle = '#1c1c1e'; g.fill()
+  g.beginPath(); g.arc(x, y, 11.5, 0, 7); g.clip()
+  g.fillStyle = '#3a3a3e'; g.fillRect(x - 12, y - 12, 24, 24)
+  g.fillStyle = skin; g.beginPath(); g.arc(x, y + 1, 6, 0, 7); g.fill(); g.beginPath(); g.ellipse(x, y + 13, 9, 6, 0, 0, 7); g.fill()
+  g.fillStyle = hair; g.beginPath(); g.ellipse(x, y - 4, 7, 4.5, 0, Math.PI, 0); g.fill()
+  g.restore()
+}
+
+export function pillTex(kind: 'a' | 'b', S: number) {
+  const { cv, g, t } = paper(386, 77, S)
+  const inCall = kind === 'b'
+  const xs = inCall ? [27, 50, 72, 94] : [39, 56, 75]
+  for (let i = xs.length - 1; i >= 0; i--) avatar(g, xs[i], 38.5, i)   // the leftmost on top
+  const x = inCall ? 123 : 104
+  t(inCall ? 'You’re in' : 'Design review', x, 30, `500 14px ${F}`, ink, 'left')
+  t(inCall ? '4 on the call · 00:12' : 'Mia, Leo and Ana waiting', x, 48, `13px ${F}`, mut, 'left')
+  rr(g, 299, 20, 68, 37, 18.5, inCall ? 'rgba(255,255,255,.1)' : '#fff')
+  t(inCall ? 'Leave' : 'Join', 333, 38.5, `500 13px ${F}`, inCall ? ink : '#161618')
+  return cv
+}
+
+const ARCH = { centre: [0.5, -0.3], hole: [0.5, 0.43] }
+
+/** The three cards of the banner, each as the reference draws it. */
+export const CARDS = {
+  boarding: {
+    lw: LW, lh: LH, card: [8, 8, 292, 332], btn: [150, 294], btnBox: [25, 274, 275, 314], radius: 20, axis: 0, ...ARCH,
+    pal: [0.9, 0.85, 0.25, 1, 0.55, 0.15, 1, 0.16, 0.22, 0.92, 0.22, 0.6, 0.6, 0.28, 1, 0.33, 0.42, 1], rim: 0, draw: cardTex,
+  },
+  // warm: red at the front, gold deep inside, a gold rim
+  deploy: {
+    // a wide card: the arch's centre sits higher, or the dome comes out flat
+    lw: 386, lh: 264, card: [8, 8, 378, 256], btn: [192, 217], btnBox: [26, 196, 358, 238], radius: 20, axis: 0, centre: [0.5, 0.1], hole: [0.5, 0.43],
+    pal: [1, 0.25, 0.4, 1, 0.2, 0.25, 1, 0.3, 0.15, 1, 0.5, 0.15, 1, 0.68, 0.2, 1, 0.8, 0.3], rim: 1, draw: deployTex,
+  },
+  // cool, and sideways: the wave runs left from Join, cyan at the front, violet deep inside
+  pill: {
+    lw: 386, lh: 77, card: [8, 8, 378, 69], btn: [333, 38.5], btnBox: [299, 20, 367, 57], radius: 30.5, axis: 1, centre: [0.5, -0.3], hole: [0.5, 0.25],
+    pal: [0.3, 0.9, 0.6, 0.2, 0.8, 0.95, 0.25, 0.6, 1, 0.3, 0.4, 1, 0.5, 0.3, 1, 0.65, 0.3, 0.95], rim: 1, draw: pillTex,
+  },
+} satisfies Record<string, CardSpec>

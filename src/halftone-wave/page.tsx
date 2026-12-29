@@ -2,7 +2,8 @@ import { Link } from 'react-router'
 import { Code } from './code'
 import { FS, PHASES } from './shader'
 import shaderSrc from './shader.ts?raw'
-import { WaveDemo } from './wave-demo'
+import { BannerDemo, WaveDemo } from './wave-demo'
+import demoSrc from './wave-demo.tsx?raw'
 import './halftone-wave.css'
 
 const FRAMES = [
@@ -53,23 +54,20 @@ export function HalftoneWavePage() {
         <p className="label note-kicker">Notes · Shaders</p>
         <h1 className="sp-headline display-xl">How the halftone wave works</h1>
         <p className="body app-copy">
-          A card changes state behind a wave of rainbow dots. I took the clip apart frame by frame
-          and rebuilt it as one fragment shader. Everything below is live: play it, scrub it, slow
-          it down, switch layers off.
+          Three cards change state, one after the other, behind a wave of dots. I took the clip
+          apart frame by frame and rebuilt it as one fragment shader. Everything below is live:
+          play it, scrub it, slow it down, switch layers off.
         </p>
       </header>
 
       <main id="main" className="note">
-        <WaveDemo
-          layers
-          caption="The whole effect. Click the card to replay, drag to scrub, switch a layer off to see what it adds."
-        />
+        <BannerDemo caption="The whole clip: three cards, one shader. Click to replay." />
 
         <section className="note-section">
           <h2 className="headline">What the clip shows</h2>
           <p className="body app-copy">
-            The clip runs at 53 frames a second and the change takes 94 frames: 1.8 seconds. These
-            are nine of them, timed from the click.
+            I started with the boarding card alone. That clip runs at 53 frames a second and the
+            change takes 94 frames: 1.8 seconds. These are nine of them, timed from the click.
           </p>
           <ol className="note-frames">
             {FRAMES.map(([n, time, text]) => (
@@ -140,12 +138,13 @@ export function HalftoneWavePage() {
         <section className="note-section">
           <h2 className="headline">3. Colour by depth</h2>
           <p className="body app-copy">
-            The colour comes from depth too. Yellow and orange at the leading edge, then red,
-            magenta, violet and blue deep inside. A small shift from left to right and a little
+            The colour comes from depth too. On the boarding card: yellow and orange at the leading
+            edge, then red, magenta, violet and blue deep inside. Each card brings its own six
+            colours. A small shift from left to right and a little
             noise per dot keep the stripes from looking printed.
           </p>
           <WaveDemo view={3} caption="The same dots, coloured." />
-          <Code lang="glsl" title="fragment shader" code={pick(FS, '// the band: yellow-orange', '}')} />
+          <Code lang="glsl" title="fragment shader" code={pick(FS, '// the band, from its front', '}')} />
         </section>
 
         <section className="note-section">
@@ -195,6 +194,28 @@ export function HalftoneWavePage() {
             on top.
           </p>
           <Code lang="glsl" title="fragment shader" code={pick(FS, '// the clicked button dithers away', 'vec3 col = mix(B')} />
+          <WaveDemo
+            layers
+            caption="The boarding card on its own. Click it to replay, drag to scrub, switch a layer off to see what it adds."
+          />
+        </section>
+
+        <section className="note-section">
+          <h2 className="headline">7. Three cards, one shader</h2>
+          <p className="body app-copy">
+            The banner runs the same shader and the same timeline on three cards. Each card only
+            says where it is: its size, its corners, its button, its colours and which way the
+            wave runs. The deploy card rises in warm colours, red at the front and gold inside.
+            The call pill is too short to rise, so its wave runs sideways, from Join to the left,
+            in cool colours.
+          </p>
+          <p className="body app-copy">
+            In the clip the cards start 0.3 s apart, and the loop cuts back to the start every
+            2.92 s. Before its click, a card is pressed: it dips to 98.3% for 0.07 s and its button
+            to 95%, then lets go as the dots start. The first card has no press: the cut hides it.
+          </p>
+          <Code lang="typescript" title="wave-demo.tsx" code={pick(demoSrc, 'const BANNER', '] as const')} />
+          <Code lang="typescript" title="wave-demo.tsx" code={pick(demoSrc, '/** The press before', 'const press')} />
         </section>
 
         <section className="note-section">

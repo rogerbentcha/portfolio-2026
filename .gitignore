@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# reanimate evidence (reference frames, captures, compare sheets)
+.reanimate

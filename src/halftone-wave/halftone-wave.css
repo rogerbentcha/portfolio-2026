@@ -60,6 +60,17 @@
   aspect-ratio: 300 / 340;
   cursor: pointer;
 }
+/* the three-card banner: the clip's 728 × 390 stage, scaled to the column */
+.wave-banner {
+  position: relative;
+  display: block;
+  aspect-ratio: 728 / 390;
+  padding: 0;
+  cursor: pointer;
+}
+.wave-banner__card {
+  position: absolute;
+}
 .wave-demo__controls,
 .wave-demo__layers {
   display: flex;
